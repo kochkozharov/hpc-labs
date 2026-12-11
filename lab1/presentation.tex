@@ -78,39 +78,49 @@ MPI-процессы & Итерации & $T_{6,6}$, °C\\\midrule
 Максимальное отклонение температуры узла от среднего его четырёх соседей по всей внутренней сетке составило $8{,}94\cdot10^{-11}$ °C.
 \end{frame}
 
-\begin{frame}{Как размер пластины влияет на ускорение}
-\begin{columns}[c,onlytextwidth]
-\column{.55\textwidth}
-\begin{tikzpicture}
-\begin{semilogyaxis}[width=.97\linewidth,height=5.1cm,xmin=.7,xmax=8.3,xtick={1,2,4,8},ymin=.002,ymax=5,ytick={.01,.1,1},yticklabels={0{,}01,0{,}1,1},xlabel={MPI-процессы},ylabel={$t_1/t_p$},grid=major,legend style={font=\scriptsize,at={(.96,.56)},anchor=east}]
-\addplot[red!75!black,thick,mark=square*] coordinates {(1,1.000000)(2,0.016260)(4,0.013943)(8,0.004357)};
-\addlegendentry{$12\times12$}
-\addplot[sea,thick,mark=*] coordinates {(1,1)(2,1.57843)(4,2.20422)(8,1.12210)};
-\addlegendentry{$193\times193$}
-\end{semilogyaxis}
-\end{tikzpicture}
-\column{.43\textwidth}
-\small Сетка $193\times193$, $\varepsilon=10^{-4}$.\\[3pt]
+\begin{frame}{Ускорение при 1--10 MPI-процессах}
+\pgfplotsset{scaling/.style={width=\linewidth,height=4.4cm,xmin=.6,xmax=10.4,xtick={1,4,7,10},xlabel={$p$, процессы},tick label style={font=\scriptsize},label style={font=\scriptsize},grid=major,grid style={ink!12},mark size=1.6pt}}
+\begin{columns}[T,onlytextwidth]
+\column{.33\textwidth}\centering
+\small $12\times12$, $\varepsilon=10^{-10}$\par
+\begin{tikzpicture}\begin{semilogyaxis}[scaling,ymin=.001,ymax=1.6,ytick={.001,.01,.1,1},yticklabels={{0,001},{0,01},{0,1},{1}}]
+\addplot[red!75!black,thick,mark=square*] coordinates {(1,1.0000000) (2,0.0184049) (3,0.0152801) (4,0.0106888) (5,0.0056462) (6,0.0043176) (7,0.0047368) (8,0.0038527) (9,0.0028235) (10,0.0015891)};
+\end{semilogyaxis}\end{tikzpicture}
+\column{.33\textwidth}\centering
+\small $193\times193$, $\varepsilon=10^{-4}$\par
+\begin{tikzpicture}\begin{axis}[scaling,ymin=0,ymax=2.6,ytick={0,.5,1,1.5,2,2.5},yticklabels={{0},{0,5},{1},{1,5},{2},{2,5}}]
+\addplot[sea,thick,mark=*] coordinates {(1,1.0000000) (2,1.6506881) (3,2.2395443) (4,2.3280039) (5,1.1728371) (6,1.1954260) (7,1.1997222) (8,1.2428750) (9,1.1535184) (10,1.0909400)};
+\end{axis}\end{tikzpicture}
+\column{.32\textwidth}\centering
+\small Сетка $193\times193$\par
+\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{rrr}\toprule
-$p$ & $t_p$, с & $t_1/t_p$\\\midrule
-1 & 0,3237 & 1,00\\
-2 & 0,2051 & 1,58\\
-4 & 0,1469 & 2,20\\
-8 & 0,2885 & 1,12\\\bottomrule
-\end{tabular}\par\medskip
-$S_4=0{,}3237/0{,}1469\approx\mathbf{2{,}20}$.
+$p$ & $t_p$, с & $S_p=t_1/t_p$\\\midrule
+1 & 0,3308 & 1,00\\
+2 & 0,2004 & 1,65\\
+3 & 0,1477 & 2,24\\
+\textcolor{sea}{\textbf{4}} & \textcolor{sea}{\textbf{0,1421}} & \textcolor{sea}{\textbf{2,33}}\\
+5 & 0,2821 & 1,17\\
+6 & 0,2767 & 1,20\\
+7 & 0,2757 & 1,20\\
+8 & 0,2662 & 1,24\\
+9 & 0,2868 & 1,15\\
+10 & 0,3032 & 1,09\\\bottomrule
+\end{tabular}
 \end{columns}
-\small Apple M4, без привязки к ядрам. Медиана трёх запусков по максимальному времени цикла среди процессов.
+\smallskip
+\small Максимум на сетке $193\times193$: $S_4=0{,}3308/0{,}1421\approx\mathbf{2{,}33}$.\par
+\scriptsize По вертикали — ускорение $S_p$; слева шкала логарифмическая. Apple M4, 10 ядер (4 производительных и 6 энергоэффективных), без привязки процессов к ядрам. Для каждого $p$ — медиана времени цикла по трём запускам.
 \end{frame}
 
 \begin{frame}{Выводы}
 {\centering
-{\color{sea}\Huge $2{,}20\times$}\par
+{\color{sea}\Huge $2{,}33\times$}\par
 \smallskip
 {\large Ускорение на сетке $193\times193$ при четырёх MPI-процессах}\par
 }
 \medskip
-На сетке $12\times12$ один и три процесса получили одинаковую температуру в узле $(6,6)$ за 294 итерации.\par\medskip
+Пластину $12\times12$ рассчитали дважды: сначала на одном MPI-процессе, затем на трёх. В обоих запусках потребовалось 294 итерации, а температура в узле $(6,6)$ составила $23{,}6672$ °C.\par\medskip
 Для примера $12\times12$ быстрее всего оказался один процесс: 0,018 мс. При четырёх процессах вычисления распределились по полосам, но потребовались обмены строками и общая проверка после каждой итерации.\par\medskip
 Измерения относятся к выбранным сеткам и Apple M4. Вклад обменов и планирования процессов по ядрам отдельно не измерялся.
 \end{frame}
