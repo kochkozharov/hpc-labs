@@ -88,15 +88,15 @@ MPI-процессы & Итерации & $T_{6,6}$, °C\\\midrule
 \end{semilogyaxis}
 \end{tikzpicture}
 \column{.43\textwidth}
-\small Пример $12\times12$, $\varepsilon=10^{-10}$.\\[3pt]
+\small Сетка $193\times193$, $\varepsilon=10^{-4}$.\\[3pt]
 \begin{tabular}{rrr}\toprule
-$p$ & $t_p$, мс & $t_1/t_p$\\\midrule
-1 & 0,018 & 1,0000\\
-2 & 1,107 & 0,0163\\
-4 & 1,291 & 0,0139\\
-8 & 4,131 & 0,0044\\\bottomrule
+$p$ & $t_p$, с & $t_1/t_p$\\\midrule
+1 & 0,3237 & 1,00\\
+2 & 0,2051 & 1,58\\
+4 & 0,1469 & 2,20\\
+8 & 0,2885 & 1,12\\\bottomrule
 \end{tabular}\par\medskip
-Для сравнения: $193\times193$ с теми же стенками, $\varepsilon=10^{-4}$. Ускорение каждой серии вычислено относительно её собственного запуска на одном процессе.
+$S_4=0{,}3237/0{,}1469\approx\mathbf{2{,}20}$.
 \end{columns}
 \small Apple M4, без привязки к ядрам. Медиана трёх запусков по максимальному времени цикла среди процессов.
 \end{frame}
