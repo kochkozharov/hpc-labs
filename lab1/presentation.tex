@@ -52,12 +52,33 @@
 \centering\includegraphics[width=\linewidth]{figures/parallel.pdf}
 \end{frame}
 
-\begin{frame}{Код обновления и обмена}
-\small Программа написана на C11 с MPICH и стандартной математической библиотекой. Смещение на \texttt{n} переводит индекс в соседнюю строку.
+\begin{frame}{Обновление температуры и обмен строками}
+\small C11, MPICH и стандартная математическая библиотека C.\par\medskip
+\lstset{basicstyle=\ttfamily\fontsize{7.5}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
+\footnotesize\textbf{Функция \texttt{sweep} — обновление узла выбранного цвета}
 \lstinputlisting[firstline=20,lastline=23]{heat.c}
-\medskip
-Первый вызов передаёт первую рабочую строку предыдущему рангу и принимает строку от следующего. Второй выполняет зеркальный обмен.
+\textbf{Функция \texttt{exchange} — обмен строками с соседними процессами}
 \lstinputlisting[firstline=30,lastline=35]{heat.c}
+\footnotesize\textbf{Функции MPI в программе}\par\smallskip
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{.50\textwidth}
+\begin{tabular}{@{}l@{\hspace{.5em}}l@{}}
+\texttt{MPI\_Init} & Запускает среду MPI.\\
+\texttt{MPI\_Comm\_rank} & Даёт номер процесса.\\
+\texttt{MPI\_Comm\_size} & Даёт число процессов.\\
+\texttt{MPI\_Barrier} & Синхронизирует старт замера.\\
+\texttt{MPI\_Wtime} & Измеряет время в секундах.\\
+\end{tabular}
+\column{.48\textwidth}
+\begin{tabular}{@{}l@{\hspace{.5em}}l@{}}
+\texttt{MPI\_Sendrecv} & Передаёт и принимает строку.\\
+\texttt{MPI\_Allreduce} & Даёт всем максимум изменения.\\
+\texttt{MPI\_Reduce} & Собирает результат на ранге 0.\\
+\texttt{MPI\_Abort} & Прерывает аварийный запуск.\\
+\texttt{MPI\_Finalize} & Завершает работу с MPI.\\
+\end{tabular}
+\end{columns}
 \end{frame}
 
 \begin{frame}{Где в коде выполняется шаг Гаусса--Зейделя?}
