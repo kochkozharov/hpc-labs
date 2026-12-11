@@ -1,0 +1,115 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{fontspec,booktabs,listings,pgfplots}
+\pgfplotsset{compat=1.18}
+\setsansfont{Arial}
+\setmonofont{Menlo}
+\definecolor{ink}{HTML}{182F42}
+\definecolor{sea}{HTML}{007F79}
+\definecolor{warm}{HTML}{C85E42}
+\definecolor{pale}{HTML}{EEF5F4}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=sea}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hspace{0.6cm}\color{sea}\scriptsize Архитектура суперкомпьютеров\hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{0.6cm}\vspace{0.25cm}}
+\setbeamersize{text margin left=0.8cm,text margin right=0.8cm}
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{pale},columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,rulecolor=\color{pale}}
+\begin{document}
+\begin{frame}
+{\color{sea}Лабораторная работа по MPI}\par\vspace{0.6cm}
+{\Huge Стационарная температура пластины}\par\vspace{0.5cm}
+{\Large Задача Дирихле}\par\vspace{0.25cm}
+Метод Гаусса--Зейделя с красно-чёрным упорядочением
+\end{frame}
+
+\begin{frame}{Постановка задачи}
+Найти установившуюся температуру квадратной однородной пластины без внутренних источников тепла. Высота $y$ меняется от 0 до 1.\par\medskip
+\begin{tabular}{lll}\toprule
+Стенка & Граничная температура, °C & Профиль снизу вверх\\\midrule
+Левая & $100(1-|2y-1|)$ & $0 \to 100 \to 0$\\
+Правая, $0<y<1$ & $100|2y-1|$ & $100 \to 0 \to 100$\\
+Верх и низ & $0$ & включая четыре угла\\\bottomrule
+\end{tabular}\par\medskip
+В примере $12\times12$ середина стенки лежит между двумя узлами. В ближайших к ней узлах слева $90{,}9$ °C, справа $9{,}1$ °C. У правой стенки профиль стремится к $100$ °C при приближении к углам, а в самих углах задано $0$ °C.
+\end{frame}
+
+\begin{frame}{Как обновляется температура узла}
+Начинаем с нулевой температуры внутри пластины. На каждом проходе температура выбранного узла становится средним четырёх его соседей:
+\[
+\boxed{T_{i,j}\gets\tfrac14(T_{i-1,j}+T_{i+1,j}+T_{i,j-1}+T_{i,j+1})}
+\]
+\textcolor{red!75!black}{\textbf{Красный проход.}} Обновляем 50 внутренних узлов с чётной суммой $i+j$. Температура на стенках остаётся заданной.\par\smallskip
+\textbf{Чёрный проход.} Обновляем остальные 50 внутренних узлов, используя новые температуры красных соседей.\par\medskip
+Два прохода составляют одну итерацию. Останавливаемся, когда максимальное изменение температуры узла за итерацию не превышает $\varepsilon$.
+\end{frame}
+
+\begin{frame}{Как меняется температура за пять полушагов}
+\centering\includegraphics[width=\linewidth]{figures/stages.pdf}
+\end{frame}
+
+\begin{frame}{Один проход на трёх MPI-процессах}
+\centering\includegraphics[width=\linewidth]{figures/parallel.pdf}
+\end{frame}
+
+\begin{frame}{Код обновления и обмена}
+\small Программа написана на C11 с MPICH и стандартной математической библиотекой. Смещение на \texttt{n} переводит индекс в соседнюю строку.
+\lstinputlisting[firstline=20,lastline=23]{heat.c}
+\medskip
+Первый вызов передаёт первую рабочую строку предыдущему рангу и принимает строку от следующего. Второй выполняет зеркальный обмен.
+\lstinputlisting[firstline=30,lastline=35]{heat.c}
+\end{frame}
+
+\begin{frame}{Где в коде выполняется шаг Гаусса--Зейделя?}
+\lstinputlisting[firstline=71,lastline=79]{heat.c}
+\medskip
+\small При \texttt{color = 0} функция \texttt{sweep} записывает новые температуры красных узлов в массив \texttt{t}. После обмена строками, при \texttt{color = 1}, она вычисляет температуры чёрных узлов по \textbf{уже обновлённым красным соседям}. Вместе эти два прохода составляют одну итерацию Гаусса--Зейделя.\par\medskip
+\texttt{MPI\_Allreduce} находит максимальное изменение температуры для проверки сходимости.
+\end{frame}
+
+\begin{frame}{Пример расчёта на сетке $12\times12$}
+\texttt{mpiexec -n 3 ./heat 12 1e-10}\par\medskip
+Десять внутренних строк распределены по процессам как $4+3+3$. После 294 итераций максимальное изменение температуры составило $9{,}71\cdot10^{-11}$ °C.\par\medskip
+\begin{tabular}{lrr}\toprule
+MPI-процессы & Итерации & $T_{6,6}$, °C\\\midrule
+1 & 294 & 23,667221965\\
+3 & 294 & 23,667221965\\\bottomrule
+\end{tabular}\par\medskip
+Максимальное отклонение температуры узла от среднего его четырёх соседей по всей внутренней сетке составило $8{,}94\cdot10^{-11}$ °C.
+\end{frame}
+
+\begin{frame}{Как размер пластины влияет на ускорение}
+\begin{columns}[c,onlytextwidth]
+\column{.55\textwidth}
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=.97\linewidth,height=5.1cm,xmin=.7,xmax=8.3,xtick={1,2,4,8},ymin=.002,ymax=5,ytick={.01,.1,1},yticklabels={0{,}01,0{,}1,1},xlabel={MPI-процессы},ylabel={$t_1/t_p$},grid=major,legend style={font=\scriptsize,at={(.96,.56)},anchor=east}]
+\addplot[red!75!black,thick,mark=square*] coordinates {(1,1.000000)(2,0.016260)(4,0.013943)(8,0.004357)};
+\addlegendentry{$12\times12$}
+\addplot[sea,thick,mark=*] coordinates {(1,1)(2,1.57843)(4,2.20422)(8,1.12210)};
+\addlegendentry{$193\times193$}
+\end{semilogyaxis}
+\end{tikzpicture}
+\column{.43\textwidth}
+\small Пример $12\times12$, $\varepsilon=10^{-10}$.\\[3pt]
+\begin{tabular}{rrr}\toprule
+$p$ & $t_p$, мс & $t_1/t_p$\\\midrule
+1 & 0,018 & 1,0000\\
+2 & 1,107 & 0,0163\\
+4 & 1,291 & 0,0139\\
+8 & 4,131 & 0,0044\\\bottomrule
+\end{tabular}\par\medskip
+Для сравнения: $193\times193$ с теми же стенками, $\varepsilon=10^{-4}$. Ускорение каждой серии вычислено относительно её собственного запуска на одном процессе.
+\end{columns}
+\small Apple M4, без привязки к ядрам. Медиана трёх запусков по максимальному времени цикла среди процессов.
+\end{frame}
+
+\begin{frame}{Выводы}
+{\centering
+{\color{sea}\Huge $2{,}20\times$}\par
+\smallskip
+{\large Ускорение на сетке $193\times193$ при четырёх MPI-процессах}\par
+}
+\medskip
+На сетке $12\times12$ один и три процесса получили одинаковую температуру в узле $(6,6)$ за 294 итерации.\par\medskip
+Для примера $12\times12$ быстрее всего оказался один процесс: 0,018 мс. При четырёх процессах вычисления распределились по полосам, но потребовались обмены строками и общая проверка после каждой итерации.\par\medskip
+Измерения относятся к выбранным сеткам и Apple M4. Вклад обменов и планирования процессов по ядрам отдельно не измерялся.
+\end{frame}
+\end{document}
