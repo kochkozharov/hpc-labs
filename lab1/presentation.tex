@@ -85,9 +85,9 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \small C11, MPICH и стандартная математическая библиотека C.\par\medskip
 \lstset{basicstyle=\ttfamily\fontsize{7.5}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
 \footnotesize\textbf{Функция \texttt{sweep} — обновление узла выбранного цвета}
-\lstinputlisting[firstline=20,lastline=23]{heat.c}
+\lstinputlisting[firstline=22,lastline=25]{heat.c}
 \textbf{Функция \texttt{exchange} — обмен строками с соседними процессами}
-\lstinputlisting[firstline=30,lastline=35]{heat.c}
+\lstinputlisting[firstline=32,lastline=37]{heat.c}
 \footnotesize\textbf{Функции MPI в программе}\par\smallskip
 \scriptsize
 \begin{columns}[T,onlytextwidth]
@@ -97,6 +97,7 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \texttt{MPI\_Comm\_rank} & Даёт номер процесса.\\
 \texttt{MPI\_Comm\_size} & Даёт число процессов.\\
 \texttt{MPI\_Barrier} & Синхронизирует старт замера.\\
+\texttt{MPI\_Gatherv} & Собирает полосы для CSV.\\
 \texttt{MPI\_Wtime} & Измеряет время в секундах.\\
 \end{tabular}
 \column{.48\textwidth}
@@ -104,6 +105,7 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \texttt{MPI\_Sendrecv} & Передаёт и принимает строку.\\
 \texttt{MPI\_Allreduce} & Даёт всем максимум изменения.\\
 \texttt{MPI\_Reduce} & Собирает результат на ранге 0.\\
+\texttt{MPI\_Bcast} & Передаёт статус записи всем.\\
 \texttt{MPI\_Abort} & Прерывает аварийный запуск.\\
 \texttt{MPI\_Finalize} & Завершает работу с MPI.\\
 \end{tabular}
@@ -111,7 +113,7 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \end{frame}
 
 \begin{frame}{Где в коде выполняется шаг Гаусса--Зейделя?}
-\lstinputlisting[firstline=71,lastline=79]{heat.c}
+\lstinputlisting[firstline=129,lastline=137]{heat.c}
 \medskip
 \small При \texttt{color = 0} функция \texttt{sweep} записывает новые температуры красных узлов в массив \texttt{t}. После обмена строками, при \texttt{color = 1}, она вычисляет температуры чёрных узлов по \textbf{уже обновлённым красным соседям}. Вместе эти два прохода составляют одну итерацию Гаусса--Зейделя.\par\medskip
 \texttt{MPI\_Allreduce} находит максимальное изменение температуры для проверки сходимости.
@@ -126,6 +128,18 @@ MPI-процессы & Итерации & $T_{6,6}$, °C\\\midrule
 3 & 294 & 23,667221965\\\bottomrule
 \end{tabular}\par\medskip
 Максимальное отклонение температуры узла от среднего его четырёх соседей по всей внутренней сетке составило $8{,}94\cdot10^{-11}$ °C.
+\end{frame}
+
+\begin{frame}{Установившаяся температура на сетке $193\times193$}
+\begin{columns}[c,onlytextwidth]
+\column{.59\textwidth}\centering
+\includegraphics[height=6.2cm]{res/temperature-193.pdf}
+\column{.39\textwidth}
+{\Large $24{,}63$ °C}\par
+в центре пластины, $(x,y)=(0{,}5;\,0{,}5)$.\par\medskip
+Слева наиболее горячая область примыкает к середине стенки, справа — к её концам. Верхняя и нижняя стороны поддерживаются при 0 °C.\par\medskip
+\small 4 MPI-процесса, 17\,506 итераций, $\varepsilon=10^{-4}$ °C.
+\end{columns}
 \end{frame}
 
 \begin{frame}{Ускорение при 1--10 MPI-процессах}
