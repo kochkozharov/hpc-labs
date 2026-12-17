@@ -1,0 +1,282 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{fontspec,listings,tikz}
+\setsansfont{Arial}
+\setmonofont{Menlo}
+\definecolor{ink}{HTML}{182F42}
+\definecolor{sea}{HTML}{007F79}
+\definecolor{warm}{HTML}{C85E42}
+\definecolor{pale}{HTML}{EEF5F4}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=sea}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hspace{0.6cm}\color{sea}\scriptsize Архитектура суперкомпьютеров\hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{0.6cm}\vspace{0.25cm}}
+\setbeamersize{text margin left=0.8cm,text margin right=0.8cm}
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{pale},columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,rulecolor=\color{pale},aboveskip=3pt,belowskip=5pt}
+\title{Лабораторная работа 2. Параллельная фильтрация изображений}
+\author{Кочкожаров И.В., Горюнов Д.В.}
+
+% Номера столбцов глобальные. Ранг 1 владеет столбцами 4--7.
+\newcommand{\pixelgrid}[2]{%
+  \foreach \x in {#1,...,#2}{
+    \node[font=\scriptsize] at (\x,-0.97) {\x};
+    \foreach \y in {0,...,4}{
+      \ifnum\x<4 \def\shadecell{warm!17}\else
+        \ifnum\x>7 \def\shadecell{warm!17}\else \def\shadecell{sea!12}\fi
+      \fi
+      \fill[\shadecell] (\x-.48,\y-.47) rectangle (\x+.48,\y+.47);
+    }
+  }
+  \node at (#1-1,-.97) {$x$};
+  \foreach \y in {0,...,4} \node[font=\scriptsize] at (#1-1,\y) {\y};
+  \node at (#1-1,5.04) {$y$};
+}
+\newcommand{\intermediategrid}{%
+  \pixelgrid{2}{9}
+  \foreach \x in {2,4,5,6,7,8,9}
+    \foreach \y in {0,...,4} \node[ink!50] at (\x,\y) {0};
+  \foreach \y/\value in {0/13.9,1/62.3,2/102.7,3/62.3,4/13.9}
+    \node at (3,\y) {\pgfmathprintnumber[use comma,precision=1]{\value}};
+}
+\tikzset{pixel map/.style={x=.76cm,y=-.47cm,font=\scriptsize,inner sep=0pt},
+         window/.style={draw=ink,line width=1pt,rounded corners=2pt},
+         target/.style={draw=sea,line width=1.5pt,rounded corners=2pt}}
+
+\begin{document}
+
+\begin{frame}
+{\color{sea}Лабораторная работа по MPI · Задача 2}\par\vspace{0.6cm}
+{\Huge Параллельная фильтрация изображений}\par\vspace{0.5cm}
+{\Large Дискретное ядро Гаусса}\par\vspace{0.25cm}
+Вертикальные полосы с перекрытиями\par\vspace{0.55cm}
+Выполнили Кочкожаров И.В. и Горюнов Д.В.
+\end{frame}
+
+\begin{frame}{Постановка задачи}
+На входе полутоновое изображение $I$ шириной $W$ и высотой $H$ в формате PGM. Каждый пиксель задаётся одним значением яркости.\par\medskip
+Нужно вычислить линейную фильтрацию дискретным ядром Гаусса. Ядро задают параметр $\sigma > 0$ и радиус $r$. Размер окна равен $(2r+1)\times(2r+1)$.\par\medskip
+Распределяем изображение по $p$ MPI-процессам непрерывными вертикальными полосами. Для свёртки у стыка полос процесс получает по $r$ соседних столбцов, если они есть в изображении.\par\medskip
+За внешней границей продолжаем изображение ближайшим крайним пикселем. Выход сохраняем в PGM того же размера, округляя яркость после обоих проходов.
+\end{frame}
+
+\begin{frame}{Как ядро Гаусса задаёт вес каждого пикселя}
+\small
+При $r=2$ берём центр и по два соседа с каждой стороны. Умножаем каждую яркость на вес для её смещения $d$ и складываем пять произведений.\par\smallskip
+\begin{columns}[c,onlytextwidth]
+\column{.48\textwidth}
+\[
+g(d)=\frac{e^{-d^2/(2\sigma^2)}}{Z}
+\]
+Сумма исходных весов при $r=2$, $\sigma=1$
+\[
+Z=1+2e^{-1/2}+2e^{-2}\approx2{,}4837.
+\]
+Делим каждый вес на $Z$, чтобы сумма весов стала равна единице.
+\column{.49\textwidth}\centering
+\textbf{Веса при $r=2$ и $\sigma=1$}\par\smallskip
+\begin{tikzpicture}[x=1.2cm,y=5cm,font=\footnotesize]
+  \foreach \d/\weight in {-2/0.0545,-1/0.2442,0/0.4026,1/0.2442,2/0.0545}{
+    \fill[sea!68] (\d-.34,0) rectangle (\d+.34,\weight);
+    \node[above] at (\d,\weight) {\pgfmathprintnumber[use comma,precision=4]{\weight}};
+    \node[below] at (\d,0) {$\d$};
+  }
+  \draw[ink] (-2.45,0)--(2.45,0);
+  \node[below] at (0,-.085) {Смещение $d$};
+\end{tikzpicture}
+\end{columns}
+\medskip
+\textbf{Центр} \quad $g(0)=1/Z\approx0{,}4026$ \qquad
+\textbf{Сосед слева} \quad $g(-1)=e^{-1/2}/Z\approx0{,}2442$.\par\medskip
+Чем больше $\sigma$, тем медленнее убывает вес с расстоянием. Для любого радиуса $r$ нормирующая сумма равна $Z=\sum_{d=-r}^{r}e^{-d^2/(2\sigma^2)}$.
+\end{frame}
+
+\begin{frame}{Почему два прохода дают ту же свёртку}
+\small
+Сосед пикселя $(x,y)$ смещён на $i$ по горизонтали и на $j$ по вертикали.
+Квадрат расстояния до него равен $i^2+j^2$. По свойству $e^{a+b}=e^a e^b$
+\[
+K(i,j)=\frac{e^{-(i^2+j^2)/(2\sigma^2)}}{Z^2}
+=\underbrace{\frac{e^{-i^2/(2\sigma^2)}}{Z}}_{g(i)}
+ \cdot\underbrace{\frac{e^{-j^2/(2\sigma^2)}}{Z}}_{g(j)}.
+\]
+В квадратном окне сумма исходных весов равна $Z\cdot Z$, по множителю на каждую ось.
+В двойной сумме $g(i)$ одинаков для всех строк одного столбца. Выносим его за сумму по $j$.
+\[
+J(x,y)=\sum_{i=-r}^{r}\sum_{j=-r}^{r}g(i)g(j)\,I(x+i,y+j)
+=\sum_{i=-r}^{r}g(i)\,
+  \underbrace{\color{sea}\sum_{j=-r}^{r}g(j)\,I(x+i,y+j)}_{\color{sea}V(x+i,y)}.
+\]
+\textcolor{sea}{\textbf{Первый проход}} вычисляет $V$ вдоль каждого столбца.
+\textbf{Второй проход} складывает значения $V$ в одной строке с весами $g(i)$.
+\end{frame}
+
+\begin{frame}{Вертикальные полосы с перекрытиями}
+\small Ранг 0 читает изображение $11\times5$. Делим 11 столбцов между тремя процессами.
+Из $11=3\cdot3+2$ получаем по три столбца и ещё по одному первым двум процессам.
+При $r=2$ добавляем до двух соседних столбцов с каждой стороны.
+\par\smallskip
+\centering
+\begin{tikzpicture}[x=0.82cm,y=0.79cm,font=\small]
+  \foreach \x in {0,...,10} {\node[font=\scriptsize] at (\x+0.5,3.8) {\x};}
+  \node[anchor=east,font=\scriptsize] at (-0.2,3.8) {Столбец};
+  \foreach \rank/\y/\first/\last/\left/\right in {0/3/0/3/0/5,1/2/4/7/2/9,2/1/8/10/6/10} {
+    \node[anchor=east] at (-0.2,\y) {Ранг \rank};
+    \foreach \x in {\left,...,\right} {
+      \ifnum\x<\first \def\fillcolor{warm!25}\else
+        \ifnum\x>\last \def\fillcolor{warm!25}\else \def\fillcolor{sea!28}\fi
+      \fi
+      \draw[white,fill=\fillcolor] (\x,\y-0.34) rectangle (\x+1,\y+0.34);
+    }
+  }
+  \fill[sea!28] (0,0.04) rectangle (0.36,0.38);
+  \node[anchor=west,font=\scriptsize] at (0.45,0.21) {Собственные столбцы};
+  \fill[warm!25] (4.4,0.04) rectangle (4.76,0.38);
+  \node[anchor=west,font=\scriptsize] at (4.85,0.21) {Перекрытие};
+\end{tikzpicture}\par\smallskip
+\raggedright
+\textbf{Ранг 0 $\rightarrow$ ранг 1.} Ранг 0 отправляет яркости всех пикселей в столбцах 2--9.
+В каждом столбце 5 пикселей по 1 байту. Всего $(2+4+2)\cdot5=\mathbf{40}$ байт.
+Из них 4 столбца свои и по 2 с каждой стороны нужны для расчёта на стыках.
+\end{frame}
+
+\begin{frame}{Первый проход по столбцам}
+\small
+\begin{columns}[c,onlytextwidth]
+\column{.45\textwidth}\centering
+$\displaystyle \textcolor{sea}{V(x,y)}=\sum_{j=-r}^{r}g(j)\,I(x,y+j)$
+\column{.53\textwidth}
+Фиксируем столбец $x$. При $r=2$ берём пять яркостей по вертикали. Ранг 1 обрабатывает все восемь столбцов 2--9.
+\end{columns}\par\medskip
+\centering
+\begin{tikzpicture}[pixel map]
+  \node[font=\small] at (5.5,-2) {Исходная полоса $I$};
+  \pixelgrid{2}{9}
+  \foreach \x in {2,...,9}
+    \foreach \y in {0,...,4} \node[ink!50] at (\x,\y) {0};
+  \fill[warm] (2.52,1.53) rectangle (3.48,2.47);
+  \node[white,font=\bfseries\scriptsize] at (3,2) {255};
+  \draw[window] (2.5,-.5) rectangle (3.5,4.5);
+  \draw[->,thick,sea] (9.75,2)--(10.68,2);
+  \begin{scope}[xshift=7.65cm]
+    \node[font=\small] at (5.5,-2) {Промежуточный массив $V$};
+    \intermediategrid
+    \draw[target] (2.5,1.5) rectangle (3.5,2.5);
+  \end{scope}
+\end{tikzpicture}\par\smallskip
+\raggedright
+\begin{tabular}{@{}lll@{}}
+Белая точка в центре окна & $V(3,2)=255\cdot g(0)$ & $\approx255\cdot0{,}4026\approx\mathbf{102{,}7}$\\
+На один шаг от центра & $V(3,1)=255\cdot g(1)$ & $\approx255\cdot0{,}2442\approx62{,}3$\\
+На два шага от центра & $V(3,0)=255\cdot g(2)$ & $\approx255\cdot0{,}0545\approx13{,}9$
+\end{tabular}\par\smallskip
+\footnotesize Ранг 1 хранит $V$ в своей памяти. На схеме $V(3,2)\approx102{,}6681$ показано как $102{,}7$.
+Второй проход использует значение с полной точностью \texttt{double}.
+\end{frame}
+
+\begin{frame}{Второй проход по строкам}
+\small
+\begin{columns}[c,onlytextwidth]
+\column{.45\textwidth}\centering
+$\displaystyle J(x,y)=\sum_{i=-r}^{r}g(i)\,\textcolor{sea}{V(x+i,y)}$
+\column{.53\textwidth}
+Фиксируем строку $y$. Для пикселя $(4,2)$ берём столбцы 2--6. Столбец 3 находится на один шаг левее центра, поэтому $i=-1$.
+\end{columns}\par\medskip
+\centering
+\begin{tikzpicture}[pixel map]
+  \node[font=\small] at (5.5,-2) {Промежуточный массив $V$};
+  \intermediategrid
+  \draw[window] (1.5,1.5) rectangle (6.5,2.5);
+  \draw[->,thick,sea] (9.85,2)--(11.25,2);
+  \begin{scope}[xshift=6.9cm]
+    \node[font=\small] at (5.5,-2) {Результат ранга 1};
+    \pixelgrid{4}{7}
+    \foreach \y/\a/\b in {0/3/1,1/15/3,2/25/6,3/15/3,4/3/1}{
+      \node at (4,\y) {\a};
+      \node at (5,\y) {\b};
+      \foreach \x in {6,7} \node[ink!50] at (\x,\y) {0};
+    }
+    \draw[target] (3.5,1.5) rectangle (4.5,2.5);
+  \end{scope}
+\end{tikzpicture}\par\smallskip
+\raggedright
+\[
+\begin{aligned}
+J(4,2)&=0\cdot g(-2)+V(3,2)\cdot g(-1)+0\cdot g(0)+0\cdot g(1)+0\cdot g(2)\\
+      &\approx102{,}6681\cdot0{,}2442\approx25{,}07\quad\longrightarrow\quad\mathbf{25}.
+\end{aligned}
+\]
+Для пикселя $(5,2)$ до столбца 3 уже два шага. Получаем $102{,}7\cdot0{,}0545\approx5{,}6$, то есть \textbf{6}. Без перекрытия оба пикселя остались бы чёрными.
+\end{frame}
+
+\begin{frame}{Какие данные передают процессы}
+\small
+Через \texttt{MPI\_Bcast} ранг 0 сообщает всем ширину 11, высоту 5, $r=2$ и $\sigma=1$.
+Каждый процесс сам вычисляет веса ядра и границы своей полосы.
+\par\medskip\centering
+\begin{tikzpicture}[x=1cm,y=.91cm,font=\footnotesize]
+  \node at (3.625,3) {Раздача с перекрытиями};
+  \node at (7,3) {Два прохода};
+  \node at (10.375,3) {Сборка готовых полос};
+  \foreach \rank/\y/\incols/\outcols/\inbytes/\outbytes in {1/2/2--9/4--7/40/20,2/.6/6--10/8--10/25/15}{
+    \node[fill=pale,minimum height=8mm] at (.6,\y) {Ранг 0};
+    \node[fill=sea!16,minimum height=8mm,minimum width=2cm] at (7,\y) {Ранг \rank};
+    \node[fill=pale,minimum height=8mm] at (13.4,\y) {Ранг 0};
+    \draw[->,thick,warm] (1.4,\y)--(5.85,\y)
+      node[near start,above,ink,font=\scriptsize\ttfamily]{MPI\_Send}
+      node[near end,above,ink,font=\scriptsize\ttfamily]{MPI\_Recv}
+      node[midway,below,ink]{Столбцы \incols, \inbytes\ байт};
+    \draw[->,thick,sea] (8.15,\y)--(12.6,\y)
+      node[midway,above,ink,font=\scriptsize\ttfamily]{MPI\_Gatherv}
+      node[midway,below,ink]{Столбцы \outcols, \outbytes\ байт};
+  }
+\end{tikzpicture}\par\medskip
+\raggedright
+Ранг 0 сам вычисляет столбцы 0--3, используя для перекрытия столбцы 4 и 5.
+Промежуточный массив $V$ остаётся у каждого процесса в памяти.\par\smallskip
+Все три процесса вызывают \texttt{MPI\_Gatherv}. Ранг 0 объединяет свои 20 пикселей с 20 от ранга 1 и 15 от ранга 2, чтобы записать все 55 пикселей в один файл PGM.\par\smallskip
+\footnotesize Реализация на C11 использует MPICH и \texttt{libm}. Для подготовки фото и графиков через \texttt{uv} запускаются скрипты с Pillow, NumPy и Matplotlib.
+\end{frame}
+
+\begin{frame}{Код разбиения и передачи перекрытий}
+\lstset{basicstyle=\ttfamily\fontsize{7}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
+\small \texttt{first, end} ограничивают собственную полосу, \texttt{left, right} --- полосу с перекрытиями. Правые границы исключаются из интервалов.
+\lstinputlisting[firstline=109,lastline=116]{gaussian.c}
+\footnotesize Ранг 0 отправляет нужные столбцы сразу каждому процессу. Если полоса уже $r$, один пакет может захватывать столбцы нескольких соседних полос.
+\lstinputlisting[firstline=172,lastline=179]{gaussian.c}
+\end{frame}
+
+\begin{frame}{Код свёртки и сборки результата}
+\lstset{basicstyle=\ttfamily\fontsize{7}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
+\small Массив \texttt{filtered} хранит результат первого прохода $V$. Во втором проходе \texttt{neighbor} переводит номер соседнего столбца в локальный индекс. Для столбца 3 на ранге 1 получаем $3-2=1$.
+\lstinputlisting[firstline=155,lastline=165]{gaussian.c}
+\footnotesize \texttt{MPI\_Gatherv} использует размеры полос и их смещения в общем массиве.
+\lstinputlisting[firstline=251,lastline=255]{gaussian.c}
+\end{frame}
+
+\begin{frame}{Фильтрация фотографии золотистого ретривера}
+\centering
+\includegraphics[width=\linewidth]{assets/demo.png}\par\medskip
+\raggedright\small
+Фото уменьшено до $640\times427$. Три процесса обрабатывают полосы шириной 214, 213 и 213 столбцов. При $\sigma=3$ и $r=9$ окно $19\times19$ заменяем двумя проходами по 19 отсчётов. Сглаживаются детали шерсти и листвы.\par\smallskip
+\scriptsize \href{https://commons.wikimedia.org/wiki/File:Golden_retriever_stehfoto.jpg}{Фото Dirk Vorderstraße, Wikimedia Commons}, \href{https://creativecommons.org/licenses/by/3.0/}{CC BY 3.0}.
+\end{frame}
+
+\begin{frame}{Ускорение при 1--10 MPI-процессах}
+\centering
+\includegraphics[width=0.96\linewidth]{assets/scaling.pdf}\par\smallskip
+\raggedright\small
+$S_p=t_1/t_p$, где $t_p$ --- медиана трёх запусков. Для обоих размеров использовано одно фото ретривера. Время берём по самому медленному рангу от рассылки полос до сборки результата. Чтение и запись PGM исключены из замера.\par\smallskip
+\scriptsize Apple M4, 10 ядер (4 производительных и 6 энергоэффективных). Привязка MPI-процессов к конкретным ядрам не задавалась.
+\end{frame}
+
+\begin{frame}{Выводы}
+{\centering
+{\color{sea}\Huge $3{,}87\times$}\par
+\smallskip
+{\large Ускорение на изображении $4096\times2731$ при девяти MPI-процессах}\par
+}
+\medskip
+На большом изображении медианное время сократилось с 93,66 до 24,20 мс. На изображении $256\times171$ медианы составили от 0,220 до 0,487 мс.\par\medskip
+На тестовых изображениях результат совпал с прямой двумерной свёрткой после округления. На фото $3000\times2000$ значения всех пикселей совпали при запуске на одном и на трёх MPI-процессах.
+\end{frame}
+
+\end{document}

@@ -4,3 +4,6 @@ examples/
 figures/
 visualizations/
 lab1/res/
+/lab2/.venv/
+/lab2/__pycache__/
+/lab2/res/
