@@ -260,22 +260,22 @@ J(4,2)&=0\cdot g(-2)+V(3,2)\cdot g(-1)+0\cdot g(0)+0\cdot g(1)+0\cdot g(2)\\
 \begin{frame}{Код разбиения и передачи перекрытий}
 \lstset{basicstyle=\ttfamily\fontsize{7}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
 \small \texttt{first, end} ограничивают собственную полосу, \texttt{left, right} --- полосу с перекрытиями. Правые границы исключаются из интервалов.
-\lstinputlisting[firstline=109,lastline=116]{gaussian.c}
+\lstinputlisting[firstline=109,lastline=116]{lab2/gaussian.c}
 \footnotesize Ранг 0 отправляет нужные столбцы сразу каждому процессу. Если полоса уже $r$, один пакет может захватывать столбцы нескольких соседних полос.
-\lstinputlisting[firstline=172,lastline=179]{gaussian.c}
+\lstinputlisting[firstline=172,lastline=179]{lab2/gaussian.c}
 \end{frame}
 
 \begin{frame}{Код свёртки и сборки результата}
 \lstset{basicstyle=\ttfamily\fontsize{7}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
 \small Массив \texttt{filtered} хранит результат первого прохода $V$. Во втором проходе \texttt{neighbor} переводит номер соседнего столбца в локальный индекс. Для столбца 3 на ранге 1 получаем $3-2=1$.
-\lstinputlisting[firstline=155,lastline=165]{gaussian.c}
+\lstinputlisting[firstline=155,lastline=165]{lab2/gaussian.c}
 \footnotesize \texttt{MPI\_Gatherv} использует размеры полос и их смещения в общем массиве.
-\lstinputlisting[firstline=251,lastline=255]{gaussian.c}
+\lstinputlisting[firstline=251,lastline=255]{lab2/gaussian.c}
 \end{frame}
 
 \begin{frame}{Фильтрация фотографии золотистого ретривера}
 \centering
-\includegraphics[width=\linewidth]{assets/demo.png}\par\medskip
+\includegraphics[width=\linewidth]{lab2/assets/demo.png}\par\medskip
 \raggedright\small
 Фото уменьшено до $640\times427$. Три процесса обрабатывают полосы шириной 214, 213 и 213 столбцов. При $\sigma=3$ и $r=9$ окно $19\times19$ заменяем двумя проходами по 19 отсчётов. Сглаживаются детали шерсти и листвы.\par\smallskip
 \scriptsize \href{https://commons.wikimedia.org/wiki/File:Golden_retriever_stehfoto.jpg}{Фото Dirk Vorderstraße, Wikimedia Commons}, \href{https://creativecommons.org/licenses/by/3.0/}{CC BY 3.0}.
@@ -283,7 +283,7 @@ J(4,2)&=0\cdot g(-2)+V(3,2)\cdot g(-1)+0\cdot g(0)+0\cdot g(1)+0\cdot g(2)\\
 
 \begin{frame}{Ускорение при 1--10 MPI-процессах}
 \centering
-\includegraphics[width=0.96\linewidth]{assets/scaling.pdf}\par\smallskip
+\includegraphics[width=0.96\linewidth]{lab2/assets/scaling.pdf}\par\smallskip
 \raggedright\small
 $S_p=t_1/t_p$, где $t_p$ --- медиана трёх запусков. Для обоих размеров использовано одно фото ретривера. Время берём по самому медленному рангу от рассылки полос до сборки результата. Чтение и запись PGM исключены из замера.\par\smallskip
 \scriptsize Apple M4, 10 ядер (4 производительных и 6 энергоэффективных). Привязка MPI-процессов к конкретным ядрам не задавалась.

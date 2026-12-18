@@ -89,9 +89,9 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \small C11, MPICH и стандартная математическая библиотека C.\par\medskip
 \lstset{basicstyle=\ttfamily\fontsize{7.5}{8}\selectfont,aboveskip=2pt,belowskip=3pt}
 \footnotesize\textbf{Функция \texttt{sweep} — обновление узла выбранного цвета}
-\lstinputlisting[firstline=22,lastline=25]{heat.c}
+\lstinputlisting[firstline=22,lastline=25]{lab1/heat.c}
 \textbf{Функция \texttt{exchange} — обмен строками с соседними процессами}
-\lstinputlisting[firstline=32,lastline=37]{heat.c}
+\lstinputlisting[firstline=32,lastline=37]{lab1/heat.c}
 \footnotesize\textbf{Функции MPI в программе}\par\smallskip
 \scriptsize
 \begin{columns}[T,onlytextwidth]
@@ -117,7 +117,7 @@ u''(x)\approx\frac{u'(x+h/2)-u'(x-h/2)}{h}
 \end{frame}
 
 \begin{frame}{Где в коде выполняется шаг Гаусса--Зейделя?}
-\lstinputlisting[firstline=129,lastline=137]{heat.c}
+\lstinputlisting[firstline=129,lastline=137]{lab1/heat.c}
 \medskip
 \small При \texttt{color = 0} функция \texttt{sweep} записывает новые температуры красных узлов в массив \texttt{t}. После обмена строками, при \texttt{color = 1}, она вычисляет температуры чёрных узлов по \textbf{уже обновлённым красным соседям}. Вместе эти два прохода составляют одну итерацию Гаусса--Зейделя.\par\medskip
 \texttt{MPI\_Allreduce} находит максимальное изменение температуры для проверки сходимости.
@@ -137,7 +137,7 @@ MPI-процессы & Итерации & $T_{6,6}$, °C\\\midrule
 \begin{frame}{Установившаяся температура на сетке $193\times193$}
 \begin{columns}[c,onlytextwidth]
 \column{.59\textwidth}\centering
-\includegraphics[height=6.2cm]{res/temperature-193.pdf}
+\includegraphics[height=6.2cm]{lab1/res/temperature-193.pdf}
 \column{.39\textwidth}
 {\Large $24{,}63$ °C}\par
 в центре пластины, $(x,y)=(0{,}5;\,0{,}5)$.\par\medskip
