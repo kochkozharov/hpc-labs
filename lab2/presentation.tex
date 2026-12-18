@@ -64,9 +64,10 @@
 \begin{columns}[c,onlytextwidth]
 \column{.48\textwidth}
 \[
-g(d)=\frac{e^{-d^2/(2\sigma^2)}}{Z}
+g(d)=\frac{e^{-d^2/(2\sigma^2)}}{Z},
+\qquad Z=\sum_{d=-r}^{r}e^{-d^2/(2\sigma^2)}.
 \]
-Сумма исходных весов при $r=2$, $\sigma=1$
+$Z$ — сумма ненормированных весов. При $r=2$ и $\sigma=1$ получаем
 \[
 Z=1+2e^{-1/2}+2e^{-2}\approx2{,}4837.
 \]
@@ -86,7 +87,7 @@ Z=1+2e^{-1/2}+2e^{-2}\approx2{,}4837.
 \medskip
 \textbf{Центр} \quad $g(0)=1/Z\approx0{,}4026$ \qquad
 \textbf{Сосед слева} \quad $g(-1)=e^{-1/2}/Z\approx0{,}2442$.\par\medskip
-Чем больше $\sigma$, тем медленнее убывает вес с расстоянием. Для любого радиуса $r$ нормирующая сумма равна $Z=\sum_{d=-r}^{r}e^{-d^2/(2\sigma^2)}$.
+Чем больше $\sigma$, тем медленнее убывает вес с расстоянием.
 \end{frame}
 
 \begin{frame}{Почему два прохода дают ту же свёртку}
@@ -234,6 +235,26 @@ J(4,2)&=0\cdot g(-2)+V(3,2)\cdot g(-1)+0\cdot g(0)+0\cdot g(1)+0\cdot g(2)\\
 Промежуточный массив $V$ остаётся у каждого процесса в памяти.\par\smallskip
 Все три процесса вызывают \texttt{MPI\_Gatherv}. Ранг 0 объединяет свои 20 пикселей с 20 от ранга 1 и 15 от ранга 2, чтобы записать все 55 пикселей в один файл PGM.\par\smallskip
 \footnotesize Реализация на C11 использует MPICH и \texttt{libm}. Для подготовки фото и графиков через \texttt{uv} запускаются скрипты с Pillow, NumPy и Matplotlib.
+\end{frame}
+
+\begin{frame}{Функции MPI в программе}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l@{\hspace{1.6em}}l@{}}
+\textbf{Функция} & \textbf{Что делает в программе}\\[3pt]
+\texttt{MPI\_Init} & Инициализирует MPI.\\
+\texttt{MPI\_Comm\_rank} & Определяет номер текущего процесса.\\
+\texttt{MPI\_Comm\_size} & Определяет общее число процессов.\\
+\texttt{MPI\_Bcast} & Рассылает с ранга 0 размеры, параметры ядра и статус записи.\\
+\texttt{MPI\_Send} & Отправляет с ранга 0 исходную полосу с перекрытиями.\\
+\texttt{MPI\_Recv} & Принимает исходную полосу на рабочем ранге.\\
+\texttt{MPI\_Gatherv} & Собирает готовые полосы разной ширины на ранге 0.\\
+\texttt{MPI\_Barrier} & Синхронизирует процессы перед замером.\\
+\texttt{MPI\_Wtime} & Даёт показания таймера для замера на каждом ранге.\\
+\texttt{MPI\_Reduce} & Передаёт на ранг 0 максимальное время через \texttt{MPI\_MAX}.\\
+\texttt{MPI\_Finalize} & Завершает работу с MPI.\\
+\texttt{MPI\_Abort} & Прерывает все процессы при нехватке памяти.\\
+\end{tabular}
 \end{frame}
 
 \begin{frame}{Код разбиения и передачи перекрытий}

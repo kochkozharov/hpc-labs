@@ -54,7 +54,7 @@ uv run --locked plot_benchmark.py res/benchmark.csv res/scaling.pdf
 uv run --locked plot_benchmark.py res/benchmark.csv res/scaling.pdf
 ```
 
-[Презентация](presentation.pdf) содержит 13 слайдов. Для пересборки из сохранённых иллюстраций нужны XeLaTeX, Beamer и шрифты Arial и Menlo.
+[Презентация](presentation.pdf) содержит 14 слайдов. Для пересборки из сохранённых иллюстраций нужны XeLaTeX, Beamer и шрифты Arial и Menlo.
 
 ```bash
 latexmk -xelatex -outdir=res presentation.tex
